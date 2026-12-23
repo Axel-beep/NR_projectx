@@ -7,6 +7,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import TimeAgo from "@/components/TimeAgo";
+import FlagButton from "@/components/FlagButton";
 import { STATUSES } from "@/components/ReportButton";
 import { REPORT_COLUMNS, type Report } from "@/lib/feed";
 const PAGE_SIZE = 20;
@@ -125,8 +126,17 @@ export default function PhotoFeed({ canteenId, initial }: { canteenId: string; i
         className="m-auto max-h-[90vh] max-w-[95vw] rounded-2xl bg-surface p-0 backdrop:bg-foreground/80"
       >
         {open && (
-          // eslint-disable-next-line @next/next/no-img-element -- full photo from Storage, shown as-is
-          <img src={url(open.photo_path)} alt="Slika menze u punoj veličini" className="max-h-[90vh] w-auto" />
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- full photo from Storage, shown as-is */}
+            <img src={url(open.photo_path)} alt="Slika menze u punoj veličini" className="mx-auto max-h-[65vh] w-auto" />
+            {/* A tap anywhere closes the photo, except in this bar. */}
+            <div className="flex items-start justify-between gap-2 p-3 text-foreground" onClick={(e) => e.stopPropagation()}>
+              <FlagButton reportId={open.id} />
+              <button type="button" onClick={() => setOpen(null)} className="rounded-xl border border-border px-3 py-3 text-sm font-medium">
+                Zatvori
+              </button>
+            </div>
+          </>
         )}
       </dialog>
     </section>
