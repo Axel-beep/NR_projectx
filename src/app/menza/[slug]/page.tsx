@@ -1,11 +1,21 @@
 // Canteen page: /menza/<slug>. Shows canteen info, the "Javi stanje"
-// button and the live photo feed (Features 1, 3 and 4).
+// button, "Dolazim" with the arrivals count and the live photo feed (Features 1, 3, 4, 5).
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import ReportButton from "@/components/ReportButton";
 import PhotoFeed from "@/components/PhotoFeed";
+import ArrivalButton from "@/components/ArrivalButton";
+import LiveRefresh from "@/components/LiveRefresh";
 import { REPORT_COLUMNS, type Report } from "@/lib/feed";
+
+// Sum of group sizes arriving in the next 15 minutes (plan section 5).
+// RLS already returns only active arrivals (not cancelled, ETA < 10 min ago).
+async function arrivingSoon(supabase: Awaited<ReturnType<typeof createClient>>, canteenId: string) {
+  const in15min = new Date(Date.now() + 15 * 60_000).toISOString();
+  const { data } = await supabase.from("arrivals").select("group_size").eq("canteen_id", canteenId).lte("eta", in15min);
+  return (data ?? []).reduce((sum, a) => sum + a.group_size, 0);
+}
 
 export default async function CanteenPage({ params }: { params: Promise<{ slug: string }> }) {
   // In Next.js 16, params is a Promise.
@@ -21,12 +31,11 @@ export default async function CanteenPage({ params }: { params: Promise<{ slug: 
   if (!canteen) notFound();
 
   // 20 newest photos; RLS already hides flagged ones and those older than 24 h.
-  const { data: reports } = await supabase
-    .from("reports")
-    .select(REPORT_COLUMNS)
-    .eq("canteen_id", canteen.id)
-    .order("created_at", { ascending: false })
-    .limit(20);
+  const [{ data: reports }, arriving] = await Promise.all([
+    supabase.from("reports").select(REPORT_COLUMNS).eq("canteen_id", canteen.id)
+      .order("created_at", { ascending: false }).limit(20),
+    arrivingSoon(supabase, canteen.id),
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
@@ -40,6 +49,13 @@ export default async function CanteenPage({ params }: { params: Promise<{ slug: 
       )}
 
       <ReportButton canteenId={canteen.id} />
+      <ArrivalButton canteenId={canteen.id} />
+      {arriving > 0 && (
+        <p className="mt-2 text-sm font-medium text-primary">
+          🚶 Oko {arriving} {arriving === 1 ? "osoba stiže" : "ljudi stiže"} u idućih 15 min
+        </p>
+      )}
+      <LiveRefresh canteenId={canteen.id} />
 
       <PhotoFeed canteenId={canteen.id} initial={(reports ?? []) as Report[]} />
     </main>

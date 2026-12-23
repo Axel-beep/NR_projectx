@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import TimeAgo from "@/components/TimeAgo";
+import LiveRefresh from "@/components/LiveRefresh";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function Home() {
@@ -70,6 +71,7 @@ export default async function Home() {
           );
         })}
       </ul>
+      <LiveRefresh />
     </main>
   );
 }
