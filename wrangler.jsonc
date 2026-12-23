@@ -1,6 +1,8 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"main": ".open-next/worker.js",
+	"main": "custom-worker.ts", // wraps .open-next/worker.js and adds the daily cleanup
+	// Daily cleanup at 03:00 UTC (Feature 6). Cron Triggers are free.
+	"triggers": { "crons": ["0 3 * * *"] },
 	"name": "canteen-status",
 	"compatibility_date": "2026-11-09",
 	"compatibility_flags": [
