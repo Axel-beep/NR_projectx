@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import ReportButton from "@/components/ReportButton";
 
 export default async function CanteenPage({ params }: { params: Promise<{ slug: string }> }) {
   // In Next.js 16, params is a Promise.
@@ -27,6 +28,8 @@ export default async function CanteenPage({ params }: { params: Promise<{ slug: 
       {canteen.opening_hours && (
         <p className="mt-3 whitespace-pre-line text-sm text-muted">{canteen.opening_hours}</p>
       )}
+
+      <ReportButton />
 
       {/* Photo feed: empty until the upload feature is built */}
       <section className="mt-6 rounded-2xl border border-dashed border-border bg-surface p-8 text-center">

@@ -27,7 +27,7 @@ export default async function Home() {
       <div className="mb-6 min-h-16 rounded-2xl border border-dashed border-border" aria-hidden />
 
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {canteensRes.data.map((canteen) => {
+        {canteensRes.data.map((canteen, i) => {
           // Reports are newest first, so the first match is the latest.
           const latest = reportsRes.data?.find((r) => r.canteen_id === canteen.id);
           const incoming = (arrivalsRes.data ?? [])
@@ -44,8 +44,9 @@ export default async function Home() {
                 className="block overflow-hidden rounded-2xl border border-border bg-surface"
               >
                 <div className="relative aspect-[4/3] bg-primary-soft">
+                  {/* The first row is visible right away, so load it immediately; the rest lazily. */}
                   {thumb && (
-                    <Image src={thumb} alt="" fill unoptimized className="object-cover" />
+                    <Image src={thumb} alt="" fill unoptimized loading={i < 3 ? "eager" : "lazy"} className="object-cover" />
                   )}
                   {!canteen.is_open && (
                     <span className="absolute left-2 top-2 rounded-full bg-surface px-2 py-0.5 text-xs font-medium text-muted">

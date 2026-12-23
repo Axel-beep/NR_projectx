@@ -14,7 +14,7 @@ export default function Header() {
             width={40}
             height={40}
             className="rounded-md"
-            priority
+            preload
           />
           <div className="leading-tight">
             <p className="text-lg font-bold text-foreground">Menze uživo</p>
