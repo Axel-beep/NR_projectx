@@ -4,7 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import ReportButton from "@/components/ReportButton";
-import PhotoFeed, { REPORT_COLUMNS, type Report } from "@/components/PhotoFeed";
+import PhotoFeed from "@/components/PhotoFeed";
+import { REPORT_COLUMNS, type Report } from "@/lib/feed";
 
 export default async function CanteenPage({ params }: { params: Promise<{ slug: string }> }) {
   // In Next.js 16, params is a Promise.

@@ -8,16 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import TimeAgo from "@/components/TimeAgo";
 import { STATUSES } from "@/components/ReportButton";
-
-export type Report = {
-  id: string;
-  photo_path: string;
-  thumb_path: string;
-  status: "quiet" | "busy" | "packed" | null;
-  created_at: string;
-};
-
-export const REPORT_COLUMNS = "id, photo_path, thumb_path, status, created_at";
+import { REPORT_COLUMNS, type Report } from "@/lib/feed";
 const PAGE_SIZE = 20;
 const OUTDATED_MS = 2 * 60 * 60 * 1000; // older than 2 h = greyed out
 
