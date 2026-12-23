@@ -12,7 +12,7 @@ export default async function CanteenPage({ params }: { params: Promise<{ slug: 
 
   const { data: canteen } = await supabase
     .from("canteens")
-    .select("name, address, opening_hours, is_open")
+    .select("id, name, address, opening_hours, is_open")
     .eq("slug", slug)
     .maybeSingle();
 
@@ -29,7 +29,7 @@ export default async function CanteenPage({ params }: { params: Promise<{ slug: 
         <p className="mt-3 whitespace-pre-line text-sm text-muted">{canteen.opening_hours}</p>
       )}
 
-      <ReportButton />
+      <ReportButton canteenId={canteen.id} />
 
       {/* Photo feed: empty until the upload feature is built */}
       <section className="mt-6 rounded-2xl border border-dashed border-border bg-surface p-8 text-center">

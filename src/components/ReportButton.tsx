@@ -1,8 +1,10 @@
 "use client";
 
-// "Report now" (Feature 3a): opens the rear camera, shrinks the photo in the
-// browser and shows a preview with status buttons. Uploading comes in 3b.
+// "Report now" (Feature 3): opens the rear camera, shrinks the photo in the
+// browser, shows a preview with status buttons and uploads it to Supabase Storage.
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 
 type Status = "quiet" | "busy" | "packed";
 
@@ -31,18 +33,22 @@ async function resize(bitmap: ImageBitmap, maxSize: number, quality: number) {
   return jpeg;
 }
 
-export default function ReportButton() {
+export default function ReportButton({ canteenId }: { canteenId: string }) {
+  const router = useRouter();
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [thumb, setThumb] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null); // result shown to the user
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = ""; // so taking another photo fires onChange again
     if (!file) return;
     setError(false);
+    setMessage(null);
     try {
       // "from-image" turns the photo the right way up (phones store rotation in EXIF).
       const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -73,9 +79,43 @@ export default function ReportButton() {
     setStatus(null);
   }
 
-  function post() {
-    // shortcut: no upload yet, Feature 3b replaces this with /api/uploads.
-    console.log("Would post:", { status, photoKB: photo!.size / 1024, thumbKB: thumb!.size / 1024 });
+  // Sends JSON to one of our API routes; throws the server's message on error.
+  async function postJson(url: string, body: object) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error ?? "Greška. Pokušaj ponovno.");
+    return data;
+  }
+
+  async function post() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      // 1. Ask our server for permission (rate limit) and upload links.
+      const links = await postJson("/api/uploads", { canteenId, type: photo!.type });
+
+      // 2. Upload both files straight to Supabase Storage.
+      const bucket = createClient().storage.from("photos");
+      for (const [link, blob] of [[links.photo, photo!], [links.thumb, thumb!]] as const) {
+        const { error } = await bucket.uploadToSignedUrl(link.path, link.token, blob, { contentType: blob.type });
+        if (error) throw new Error("Slanje slike nije uspjelo. Pokušaj ponovno.");
+      }
+
+      // 3. Tell our server the upload is done, so it saves the report.
+      await postJson("/api/reports", { canteenId, photoPath: links.photo.path, thumbPath: links.thumb.path, status });
+
+      cancel();
+      setMessage("Hvala! Slika je objavljena.");
+      router.refresh(); // reload server data so the new photo shows up
+    } catch (err) {
+      setMessage((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   // No photo yet: just the camera button.
@@ -88,6 +128,7 @@ export default function ReportButton() {
           <input type="file" accept="image/*" capture="environment" onChange={onFile} className="sr-only" />
         </label>
         {error && <p className="mt-2 text-sm text-packed">Slika se ne može obraditi. Pokušaj ponovno.</p>}
+        {message && <p className="mt-2 text-sm" role="status">{message}</p>}
       </div>
     );
   }
@@ -114,16 +155,19 @@ export default function ReportButton() {
         ))}
       </div>
 
+      {message && <p className="mt-3 text-sm text-packed" role="alert">{message}</p>}
+
       <div className="mt-4 flex gap-2">
-        <button type="button" onClick={cancel} className="flex-1 rounded-xl border border-border px-4 py-3 font-medium">
+        <button type="button" onClick={cancel} disabled={busy} className="flex-1 rounded-xl border border-border px-4 py-3 font-medium">
           Odustani
         </button>
         <button
           type="button"
           onClick={post}
-          className="flex-1 rounded-xl bg-primary px-4 py-3 font-semibold text-on-primary hover:bg-primary-hover"
+          disabled={busy}
+          className="flex-1 rounded-xl bg-primary px-4 py-3 font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60"
         >
-          Objavi
+          {busy ? "Šaljem…" : "Objavi"}
         </button>
       </div>
     </div>
