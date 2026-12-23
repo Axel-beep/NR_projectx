@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type Status = "quiet" | "busy" | "packed";
 
-const STATUSES: { value: Status; label: string; className: string }[] = [
+export const STATUSES: { value: Status; label: string; className: string }[] = [
   { value: "quiet", label: "Mirno", className: "bg-quiet" },
   { value: "busy", label: "Gužva", className: "bg-busy" },
   { value: "packed", label: "Krcato", className: "bg-packed" },

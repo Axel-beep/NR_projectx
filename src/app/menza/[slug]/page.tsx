@@ -1,9 +1,10 @@
-// Canteen page: /menza/<slug> (Feature 1, read-only).
-// The photo feed is empty for now; uploads come in a later feature.
+// Canteen page: /menza/<slug>. Shows canteen info, the "Javi stanje"
+// button and the live photo feed (Features 1, 3 and 4).
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import ReportButton from "@/components/ReportButton";
+import PhotoFeed, { REPORT_COLUMNS, type Report } from "@/components/PhotoFeed";
 
 export default async function CanteenPage({ params }: { params: Promise<{ slug: string }> }) {
   // In Next.js 16, params is a Promise.
@@ -18,6 +19,14 @@ export default async function CanteenPage({ params }: { params: Promise<{ slug: 
 
   if (!canteen) notFound();
 
+  // 20 newest photos; RLS already hides flagged ones and those older than 24 h.
+  const { data: reports } = await supabase
+    .from("reports")
+    .select(REPORT_COLUMNS)
+    .eq("canteen_id", canteen.id)
+    .order("created_at", { ascending: false })
+    .limit(20);
+
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
       <Link href="/" className="text-sm text-muted">← Sve menze</Link>
@@ -31,10 +40,7 @@ export default async function CanteenPage({ params }: { params: Promise<{ slug: 
 
       <ReportButton canteenId={canteen.id} />
 
-      {/* Photo feed: empty until the upload feature is built */}
-      <section className="mt-6 rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
-        <p className="text-muted">Još nema slika – budi prvi!</p>
-      </section>
+      <PhotoFeed canteenId={canteen.id} initial={(reports ?? []) as Report[]} />
     </main>
   );
 }

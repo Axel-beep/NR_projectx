@@ -2,8 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Lets a phone on the same Wi-Fi use the dev server (npm run dev only).
-  // shortcut: this is your PC's current Wi-Fi IP; update it if the IP changes.
-  allowedDevOrigins: ["192.168.1.19"],
+  // shortcut: your PC's current IPs (Wi-Fi, iPhone USB hotspot); update them if they change.
+  allowedDevOrigins: ["192.168.1.19", "172.20.10.5"],
   turbopack: {
     rules: {
       "*.css": {

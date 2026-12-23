@@ -1,0 +1,143 @@
+"use client";
+
+// Photo feed for one canteen (Feature 4): newest first, thumbnails only,
+// live updates through Supabase Realtime, older photos load on scroll,
+// tap a photo to see it full size.
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import TimeAgo from "@/components/TimeAgo";
+import { STATUSES } from "@/components/ReportButton";
+
+export type Report = {
+  id: string;
+  photo_path: string;
+  thumb_path: string;
+  status: "quiet" | "busy" | "packed" | null;
+  created_at: string;
+};
+
+export const REPORT_COLUMNS = "id, photo_path, thumb_path, status, created_at";
+const PAGE_SIZE = 20;
+const OUTDATED_MS = 2 * 60 * 60 * 1000; // older than 2 h = greyed out
+
+const supabase = createClient();
+// Just builds the public link; no network request.
+const url = (path: string) => supabase.storage.from("photos").getPublicUrl(path).data.publicUrl;
+
+export default function PhotoFeed({ canteenId, initial }: { canteenId: string; initial: Report[] }) {
+  const [reports, setReports] = useState(initial);
+  const [hasMore, setHasMore] = useState(initial.length === PAGE_SIZE);
+  const [open, setOpen] = useState<Report | null>(null); // photo shown full size
+  const [now, setNow] = useState(() => Date.now());
+  const bottom = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  // Re-check "outdated" every 30 s (TimeAgo updates its own label).
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Live: new reports for this canteen appear at the top for everyone.
+  useEffect(() => {
+    const channel = supabase
+      .channel(`reports-${canteenId}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "reports", filter: `canteen_id=eq.${canteenId}` },
+        (payload) => {
+          const r = payload.new as Report;
+          // Skip duplicates (e.g. the same row arriving twice).
+          setReports((prev) => (prev.some((p) => p.id === r.id) ? prev : [r, ...prev]));
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [canteenId]);
+
+  // Infinite scroll: when the bottom marker comes into view, load 20 older photos.
+  useEffect(() => {
+    if (!hasMore || !bottom.current) return;
+    const oldest = reports[reports.length - 1]?.created_at;
+    const observer = new IntersectionObserver(async ([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect(); // one request at a time
+      const { data } = await supabase
+        .from("reports")
+        .select(REPORT_COLUMNS)
+        .eq("canteen_id", canteenId)
+        .lt("created_at", oldest)
+        .order("created_at", { ascending: false })
+        .limit(PAGE_SIZE);
+      setReports((prev) => [...prev, ...((data ?? []) as Report[])]);
+      setHasMore((data?.length ?? 0) === PAGE_SIZE);
+    });
+    observer.observe(bottom.current);
+    return () => observer.disconnect();
+  }, [reports, hasMore, canteenId]);
+
+  // Open/close the native <dialog> (it handles Esc and focus for us).
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [open]);
+
+  if (reports.length === 0) {
+    return (
+      <section className="mt-6 rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
+        <p className="text-muted">Još nema slika – budi prvi!</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="mt-6">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {reports.map((r) => {
+          const outdated = now - new Date(r.created_at).getTime() > OUTDATED_MS;
+          const status = STATUSES.find((s) => s.value === r.status);
+          return (
+            <li key={r.id}>
+              <button
+                type="button"
+                onClick={() => setOpen(r)}
+                aria-label="Prikaži sliku u punoj veličini"
+                className={`block w-full overflow-hidden rounded-2xl border border-border bg-surface text-left ${outdated ? "opacity-50 grayscale" : ""}`}
+              >
+                <div className="relative aspect-[4/3] bg-primary-soft">
+                  <Image src={url(r.thumb_path)} alt="" fill unoptimized className="object-cover" />
+                  {status && (
+                    <span className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-xs font-semibold text-on-primary ${status.className}`}>
+                      {status.label}
+                    </span>
+                  )}
+                </div>
+                <p className="px-3 py-2 text-sm text-muted">
+                  <TimeAgo date={r.created_at} />
+                  {outdated && " · zastarjelo"}
+                </p>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {hasMore && <div ref={bottom} className="h-8" />}
+
+      {/* Full-size photo; loaded only when tapped, to save bandwidth. */}
+      <dialog
+        ref={dialog}
+        onClose={() => setOpen(null)}
+        onClick={() => setOpen(null)}
+        className="m-auto max-h-[90vh] max-w-[95vw] rounded-2xl bg-surface p-0 backdrop:bg-foreground/80"
+      >
+        {open && (
+          // eslint-disable-next-line @next/next/no-img-element -- full photo from Storage, shown as-is
+          <img src={url(open.photo_path)} alt="Slika menze u punoj veličini" className="max-h-[90vh] w-auto" />
+        )}
+      </dialog>
+    </section>
+  );
+}
