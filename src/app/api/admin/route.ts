@@ -5,11 +5,8 @@
 import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { UUID } from "@/lib/reports";
-import { ADMIN_COOKIE, isAdmin } from "@/lib/adminSession";
+import { ADMIN_COOKIE, backToAdmin, isAdmin } from "@/lib/adminSession";
 import { SESSION_SECONDS, checkPassword, createToken } from "@/lib/adminToken";
-
-// 303 = "now load this page with GET"
-const back = (query = "") => new Response(null, { status: 303, headers: { Location: `/admin${query}` } });
 
 export async function POST(request: Request) {
   const form = await request.formData().catch(() => new FormData());
@@ -17,7 +14,7 @@ export async function POST(request: Request) {
   const cookieStore = await cookies();
 
   if (action === "login") {
-    if (!checkPassword(String(form.get("password") ?? ""), process.env.ADMIN_PASSWORD)) return back("?error=login");
+    if (!checkPassword(String(form.get("password") ?? ""), process.env.ADMIN_PASSWORD)) return backToAdmin("?error=login");
     cookieStore.set(ADMIN_COOKIE, createToken(process.env.ADMIN_PASSWORD!), {
       httpOnly: true, // page scripts can't read it
       secure: process.env.NODE_ENV === "production",
@@ -25,17 +22,17 @@ export async function POST(request: Request) {
       maxAge: SESSION_SECONDS,
       path: "/",
     });
-    return back();
+    return backToAdmin();
   }
   if (action === "logout") {
     cookieStore.delete(ADMIN_COOKIE);
-    return back();
+    return backToAdmin();
   }
 
   // Everything below needs a logged-in admin.
-  if (!(await isAdmin())) return back("?error=session");
+  if (!(await isAdmin())) return backToAdmin("?error=session");
   const id = String(form.get("id") ?? "");
-  if (!UUID.test(id)) return back("?error=action");
+  if (!UUID.test(id)) return backToAdmin("?error=action");
   const admin = createAdminClient();
 
   if (action === "restore") {
@@ -43,7 +40,7 @@ export async function POST(request: Request) {
     const flags = await admin.from("flags").delete().eq("report_id", id);
     if (flags.error) return fail(flags.error);
     const { error } = await admin.from("reports").update({ hidden: false, flag_count: 0 }).eq("id", id);
-    return error ? fail(error) : back();
+    return error ? fail(error) : backToAdmin();
   }
 
   if (action === "delete") {
@@ -51,18 +48,18 @@ export async function POST(request: Request) {
     const { data: report, error } = await admin
       .from("reports").select("photo_path, thumb_path").eq("id", id).eq("hidden", true).maybeSingle();
     if (error) return fail(error);
-    if (!report) return back(); // already gone
+    if (!report) return backToAdmin(); // already gone
     // Files first: if this fails the row stays, so you can try again.
     const files = await admin.storage.from("photos").remove([report.photo_path, report.thumb_path]);
     if (files.error) return fail(files.error);
     const row = await admin.from("reports").delete().eq("id", id); // its flags go with it
-    return row.error ? fail(row.error) : back();
+    return row.error ? fail(row.error) : backToAdmin();
   }
 
-  return back("?error=action");
+  return backToAdmin("?error=action");
 }
 
 function fail(error: unknown) {
   console.error("Admin action failed:", error);
-  return back("?error=action");
+  return backToAdmin("?error=action");
 }

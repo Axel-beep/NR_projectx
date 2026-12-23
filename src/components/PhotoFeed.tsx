@@ -8,16 +8,20 @@ import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import TimeAgo from "@/components/TimeAgo";
 import FlagButton from "@/components/FlagButton";
+import SponsorCard from "@/components/SponsorCard";
 import { STATUSES } from "@/components/ReportButton";
 import { REPORT_COLUMNS, type Report } from "@/lib/feed";
+import type { Sponsor } from "@/lib/sponsors";
+
 const PAGE_SIZE = 20;
+const SPONSOR_EVERY = 5; // a sponsor card after every 5th photo
 const OUTDATED_MS = 2 * 60 * 60 * 1000; // older than 2 h = greyed out
 
 const supabase = createClient();
 // Just builds the public link; no network request.
 const url = (path: string) => supabase.storage.from("photos").getPublicUrl(path).data.publicUrl;
 
-export default function PhotoFeed({ canteenId, initial }: { canteenId: string; initial: Report[] }) {
+export default function PhotoFeed({ canteenId, initial, sponsors }: { canteenId: string; initial: Report[]; sponsors: Sponsor[] }) {
   const [reports, setReports] = useState(initial);
   const [hasMore, setHasMore] = useState(initial.length === PAGE_SIZE);
   const [open, setOpen] = useState<Report | null>(null); // photo shown full size
@@ -88,10 +92,10 @@ export default function PhotoFeed({ canteenId, initial }: { canteenId: string; i
   return (
     <section className="mt-6">
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {reports.map((r) => {
+        {reports.flatMap((r, i) => {
           const outdated = now - new Date(r.created_at).getTime() > OUTDATED_MS;
           const status = STATUSES.find((s) => s.value === r.status);
-          return (
+          const photo = (
             <li key={r.id}>
               <button
                 type="button"
@@ -114,6 +118,9 @@ export default function PhotoFeed({ canteenId, initial }: { canteenId: string; i
               </button>
             </li>
           );
+          if ((i + 1) % SPONSOR_EVERY !== 0 || sponsors.length === 0) return [photo];
+          const slot = (i + 1) / SPONSOR_EVERY - 1; // 0, 1, 2, ... takes the sponsors in turn
+          return [photo, <li key={`sponsor-${slot}`}><SponsorCard sponsor={sponsors[slot % sponsors.length]} /></li>];
         })}
       </ul>
       {hasMore && <div ref={bottom} className="h-8" />}

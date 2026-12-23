@@ -7,7 +7,9 @@ import ReportButton from "@/components/ReportButton";
 import PhotoFeed from "@/components/PhotoFeed";
 import ArrivalButton from "@/components/ArrivalButton";
 import LiveRefresh from "@/components/LiveRefresh";
+import SponsorCard from "@/components/SponsorCard";
 import { REPORT_COLUMNS, type Report } from "@/lib/feed";
+import { getSponsors } from "@/lib/sponsors";
 
 // Sum of group sizes arriving in the next 15 minutes (plan section 5).
 // RLS already returns only active arrivals (not cancelled, ETA < 10 min ago).
@@ -31,11 +33,13 @@ export default async function CanteenPage({ params }: { params: Promise<{ slug: 
   if (!canteen) notFound();
 
   // 20 newest photos; RLS already hides flagged ones and those older than 24 h.
-  const [{ data: reports }, arriving] = await Promise.all([
+  const [{ data: reports }, arriving, sponsors] = await Promise.all([
     supabase.from("reports").select(REPORT_COLUMNS).eq("canteen_id", canteen.id)
       .order("created_at", { ascending: false }).limit(20),
     arrivingSoon(supabase, canteen.id),
+    getSponsors(supabase, canteen.id),
   ]);
+  const footer = sponsors.find((s) => s.placement === "footer");
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
@@ -57,7 +61,8 @@ export default async function CanteenPage({ params }: { params: Promise<{ slug: 
       )}
       <LiveRefresh canteenId={canteen.id} />
 
-      <PhotoFeed canteenId={canteen.id} initial={(reports ?? []) as Report[]} />
+      <PhotoFeed canteenId={canteen.id} initial={(reports ?? []) as Report[]} sponsors={sponsors.filter((s) => s.placement === "feed")} />
+      {footer && <div className="mt-6"><SponsorCard sponsor={footer} wide /></div>}
     </main>
   );
 }

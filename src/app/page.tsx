@@ -4,28 +4,33 @@ import Image from "next/image";
 import Link from "next/link";
 import TimeAgo from "@/components/TimeAgo";
 import LiveRefresh from "@/components/LiveRefresh";
+import SponsorCard from "@/components/SponsorCard";
 import { createClient } from "@/lib/supabase/server";
+import { getSponsors } from "@/lib/sponsors";
 
 export default async function Home() {
   const supabase = await createClient();
 
-  // Three small queries. RLS already limits reports to the last 24 h
+  // Four small queries. RLS already limits reports to the last 24 h
   // and arrivals to the ones still "incoming".
-  const [canteensRes, reportsRes, arrivalsRes] = await Promise.all([
+  const [canteensRes, reportsRes, arrivalsRes, sponsors] = await Promise.all([
     supabase.from("canteens").select("id, name, slug, thumbnail_url, is_open").order("sort_order"),
     // shortcut: last 200 reports covers all 12 canteens for now; switch to a SQL view if it gets busier.
     supabase.from("reports").select("canteen_id, thumb_path, created_at").order("created_at", { ascending: false }).limit(200),
     supabase.from("arrivals").select("canteen_id, group_size"),
+    getSponsors(supabase),
   ]);
 
   if (canteensRes.error) {
     return <p className="p-4 text-muted">Ne mogu učitati menze. Pokušaj ponovno.</p>;
   }
 
+  const top = sponsors.find((s) => s.placement === "top");
+  const footer = sponsors.find((s) => s.placement === "footer");
+
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
-      {/* Sponsor banner slot: filled in a later feature */}
-      <div className="mb-6 min-h-16 rounded-2xl border border-dashed border-border" aria-hidden />
+      {top && <div className="mb-6"><SponsorCard sponsor={top} wide /></div>}
 
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {canteensRes.data.map((canteen, i) => {
@@ -71,6 +76,7 @@ export default async function Home() {
           );
         })}
       </ul>
+      {footer && <div className="mt-6"><SponsorCard sponsor={footer} wide /></div>}
       <LiveRefresh />
     </main>
   );

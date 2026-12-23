@@ -1,8 +1,9 @@
 // /admin (Feature 7): password login, then the list of hidden photos with
-// "Vrati" (restore) and "Obriši" (delete). Forms post to /api/admin.
+// "Vrati" (restore) and "Obriši" (delete), and the sponsors (Feature 8).
 import type { Metadata } from "next";
 import Image from "next/image";
 import TimeAgo from "@/components/TimeAgo";
+import Sponsors from "./Sponsors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isAdmin } from "@/lib/adminSession";
 import { FLAG_REASONS } from "@/lib/flags";
@@ -12,6 +13,8 @@ export const metadata: Metadata = { title: "Admin – Menze uživo", robots: { i
 const ERRORS: Record<string, string> = {
   login: "Pogrešna lozinka.",
   session: "Prijava je istekla. Prijavi se ponovno.",
+  sponsor: "Provjeri podatke o sponzoru: poveznica mora početi s https://, a kraj ne smije biti prije početka.",
+  image: "Slika mora biti WebP, JPEG ili PNG, najviše 500 KB.",
   action: "Radnja nije uspjela. Pokušaj ponovno.",
 };
 
@@ -104,6 +107,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </li>
         ))}
       </ul>
+
+      <Sponsors />
     </main>
   );
 }
