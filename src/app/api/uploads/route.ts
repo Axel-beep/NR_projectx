@@ -2,7 +2,7 @@
 // Checks the rate limit, then returns signed upload links for the photo
 // and its thumbnail in the "photos" storage bucket.
 import { createAdminClient } from "@/lib/supabase/admin";
-import { UUID, getDeviceId, rateLimitError } from "@/lib/reports";
+import { UUID, actionLimitError, getDeviceId, rateLimitError } from "@/lib/reports";
 
 export async function POST(request: Request) {
   const deviceId = await getDeviceId();
@@ -17,7 +17,8 @@ export async function POST(request: Request) {
   const { data: canteen } = await admin.from("canteens").select("id").eq("id", canteenId).maybeSingle();
   if (!canteen) return Response.json({ error: "Menza ne postoji." }, { status: 404 });
 
-  const limited = await rateLimitError(admin, deviceId, canteenId);
+  // The second check counts upload links too, so nobody can fill the storage with unposted files.
+  const limited = (await rateLimitError(admin, deviceId, canteenId)) ?? (await actionLimitError(admin, deviceId, "upload", 20));
   if (limited) return Response.json({ error: limited }, { status: 429 });
 
   // Random file name, so nobody can guess or overwrite other photos.

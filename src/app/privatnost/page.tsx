@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Privatnost – Menze uživo" };
 const SECTIONS = [
   {
     title: "Slike su anonimne",
-    text: "Nema registracije i ne tražimo ime ni e-mail. Tvoj preglednik dobije nasumičnu oznaku, spremljenu u kolačiću. Uz nju bilježimo tvoje slike, dolaske i prijave slika, samo da spriječimo zloupotrebu i da možeš otkazati dolazak. Drugi posjetitelji ne vide tko je objavio sliku.",
+    text: "Nema registracije i ne tražimo ime ni e-mail. Tvoj preglednik dobije nasumičnu oznaku, spremljenu u kolačiću. Uz nju bilježimo tvoje slike, pokušaje slanja, dolaske i prijave slika, samo da spriječimo zloupotrebu i da možeš otkazati dolazak. Drugi posjetitelji ne vide tko je objavio sliku.",
   },
   {
     title: "Lokacija se uklanja",

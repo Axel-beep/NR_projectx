@@ -17,12 +17,10 @@ export async function POST(request: Request) {
     return Response.json({ error: "Neispravan zahtjev." }, { status: 400 });
   }
   // Paths must look exactly like the ones /api/uploads creates.
-  const path = new RegExp(`^${canteenId}/([0-9a-f-]{36})(_thumb)?\\.(webp|jpg)$`);
-  const photoMatch = typeof photoPath === "string" ? photoPath.match(path) : null;
-  const thumbMatch = typeof thumbPath === "string" ? thumbPath.match(path) : null;
+  const path = new RegExp(`^${canteenId}/[0-9a-f-]{36}\\.(webp|jpg)$`);
   if (
-    !photoMatch || photoMatch[2] || !thumbMatch || !thumbMatch[2] ||
-    photoMatch[1] !== thumbMatch[1] ||
+    typeof photoPath !== "string" || !path.test(photoPath) ||
+    thumbPath !== photoPath.replace(".", "_thumb.") ||
     ![null, "quiet", "busy", "packed"].includes(status ?? null)
   ) {
     return Response.json({ error: "Neispravan zahtjev." }, { status: 400 });
@@ -38,7 +36,7 @@ export async function POST(request: Request) {
   for (const p of [photoPath, thumbPath]) {
     const { data } = await bucket.info(p);
     if (!data || !TYPES.includes(data.contentType ?? "") || (data.size ?? Infinity) > MAX_BYTES) {
-      await bucket.remove([photoPath, thumbPath]);
+      // Don't delete the files here: they could be someone else's. The daily cleanup removes leftovers.
       return Response.json({ error: "Slika nije ispravna. Pokušaj ponovno." }, { status: 400 });
     }
   }
@@ -50,6 +48,9 @@ export async function POST(request: Request) {
     thumb_path: thumbPath,
     status: status ?? null,
   });
+  // From the database (migration 20261224000000_rate_limits.sql).
+  if (error?.code === "P0001") return Response.json({ error: "Objavljuješ prečesto. Pokušaj kasnije." }, { status: 429 });
+  if (error?.code === "23505") return Response.json({ error: "Ova slika je već objavljena." }, { status: 409 });
   if (error) {
     console.error(error);
     return Response.json({ error: "Greška na serveru. Pokušaj ponovno." }, { status: 500 });

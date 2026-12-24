@@ -1,7 +1,7 @@
 // POST /api/cleanup  (header: Authorization: Bearer <CRON_SECRET>)
 // Daily cleanup (Feature 6), started by the Cloudflare Cron Trigger in
 // custom-worker.ts. Deletes photo files and reports older than 24 hours
-// and arrivals that are over. Running it also keeps Supabase from pausing.
+// and arrivals that are over, and old rate limit counts. Running it also keeps Supabase from pausing.
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -49,6 +49,10 @@ export async function POST(request: Request) {
     .delete({ count: "exact" })
     .or(`cancelled.eq.true,eta.lt.${tenMinAgo}`);
   if (arrivals.error) return fail("delete arrivals", arrivals.error);
+
+  // 4. Rate limit counts older than 24 h.
+  const actions = await admin.from("device_actions").delete().lt("created_at", dayAgo);
+  if (actions.error) return fail("delete device actions", actions.error);
 
   const result = { filesDeleted, reportsDeleted: reports.count, arrivalsDeleted: arrivals.count };
   console.log("Cleanup done:", result);

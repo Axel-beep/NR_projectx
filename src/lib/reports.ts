@@ -11,6 +11,19 @@ export async function getDeviceId() {
   return data.user?.id ?? null;
 }
 
+// Counts an upload request or arrival. Returns a Croatian error message if the
+// device did it more than `max` times in an hour, else null.
+export async function actionLimitError(admin: SupabaseClient, deviceId: string, action: "upload" | "arrival", max: number) {
+  const { data: allowed, error } = await admin.rpc("allow_action", {
+    device: deviceId, action_name: action, max_count: max, minutes: 60,
+  });
+  if (error) {
+    console.error(error);
+    return "Greška na serveru. Pokušaj ponovno.";
+  }
+  return allowed ? null : "Previše pokušaja. Pokušaj ponovno kasnije.";
+}
+
 // Returns a Croatian error message if the device posted too often, else null.
 // Limits: 1 photo per canteen per 5 minutes, 10 photos per hour overall.
 export async function rateLimitError(admin: SupabaseClient, deviceId: string, canteenId: string) {
