@@ -30,7 +30,7 @@ type HiddenReport = {
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error: errorKey } = await searchParams;
   const message = errorKey && ERRORS[errorKey];
-  const errorText = message && <p className="mt-3 text-sm text-packed" role="alert">{message}</p>;
+  const errorText = message && <p className="mt-3 text-sm text-danger" role="alert">{message}</p>;
 
   if (!(await isAdmin())) {
     return (
@@ -73,13 +73,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">Skrivene slike</h1>
         <form method="post" action="/api/admin">
-          <button name="action" value="logout" className="rounded-xl border border-border px-3 py-2 text-sm font-medium">
+          <button name="action" value="logout" className="rounded-xl border border-border px-3 py-3 text-sm font-medium">
             Odjavi se
           </button>
         </form>
       </div>
       {errorText}
-      {error && <p className="mt-3 text-sm text-packed" role="alert">Ne mogu učitati slike. Pokušaj ponovno.</p>}
+      {error && <p className="mt-3 text-sm text-danger" role="alert">Ne mogu učitati slike. Pokušaj ponovno.</p>}
       {data?.length === 0 && <p className="mt-6 text-muted">Nema skrivenih slika.</p>}
 
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">

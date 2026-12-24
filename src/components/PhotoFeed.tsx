@@ -24,6 +24,7 @@ const url = (path: string) => supabase.storage.from("photos").getPublicUrl(path)
 export default function PhotoFeed({ canteenId, initial, sponsors }: { canteenId: string; initial: Report[]; sponsors: Sponsor[] }) {
   const [reports, setReports] = useState(initial);
   const [hasMore, setHasMore] = useState(initial.length === PAGE_SIZE);
+  const [loadError, setLoadError] = useState(false);
   const [open, setOpen] = useState<Report | null>(null); // photo shown full size
   const [now, setNow] = useState(() => Date.now());
   const bottom = useRef<HTMLDivElement>(null);
@@ -56,24 +57,25 @@ export default function PhotoFeed({ canteenId, initial, sponsors }: { canteenId:
 
   // Infinite scroll: when the bottom marker comes into view, load 20 older photos.
   useEffect(() => {
-    if (!hasMore || !bottom.current) return;
+    if (!hasMore || loadError || !bottom.current) return;
     const oldest = reports[reports.length - 1]?.created_at;
     const observer = new IntersectionObserver(async ([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect(); // one request at a time
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("reports")
         .select(REPORT_COLUMNS)
         .eq("canteen_id", canteenId)
         .lt("created_at", oldest)
         .order("created_at", { ascending: false })
         .limit(PAGE_SIZE);
-      setReports((prev) => [...prev, ...((data ?? []) as Report[])]);
-      setHasMore((data?.length ?? 0) === PAGE_SIZE);
+      if (error) return setLoadError(true); // shows the "try again" button
+      setReports((prev) => [...prev, ...(data as Report[])]);
+      setHasMore(data.length === PAGE_SIZE);
     });
     observer.observe(bottom.current);
     return () => observer.disconnect();
-  }, [reports, hasMore, canteenId]);
+  }, [reports, hasMore, loadError, canteenId]);
 
   // Open/close the native <dialog> (it handles Esc and focus for us).
   useEffect(() => {
@@ -100,11 +102,10 @@ export default function PhotoFeed({ canteenId, initial, sponsors }: { canteenId:
               <button
                 type="button"
                 onClick={() => setOpen(r)}
-                aria-label="Prikaži sliku u punoj veličini"
-                className={`block w-full overflow-hidden rounded-2xl border border-border bg-surface text-left ${outdated ? "opacity-50 grayscale" : ""}`}
+                className={`block w-full overflow-hidden rounded-2xl border border-border bg-surface text-left ${outdated ? "grayscale" : ""}`}
               >
                 <div className="relative aspect-[4/3] bg-primary-soft">
-                  <Image src={url(r.thumb_path)} alt="" fill unoptimized className="object-cover" />
+                  <Image src={url(r.thumb_path)} alt="Slika menze, otvori u punoj veličini" fill unoptimized className={`object-cover ${outdated ? "opacity-50" : ""}`} />
                   {status && (
                     <span className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-xs font-semibold text-on-primary ${status.className}`}>
                       {status.label}
@@ -123,14 +124,24 @@ export default function PhotoFeed({ canteenId, initial, sponsors }: { canteenId:
           return [photo, <li key={`sponsor-${slot}`}><SponsorCard sponsor={sponsors[slot % sponsors.length]} /></li>];
         })}
       </ul>
-      {hasMore && <div ref={bottom} className="h-8" />}
+      {loadError ? (
+        <div className="mt-4 text-center">
+          <p className="text-sm text-danger" role="alert">Starije slike se ne mogu učitati.</p>
+          <button type="button" onClick={() => setLoadError(false)} className="mt-2 rounded-xl border border-border px-4 py-3 font-medium">
+            Pokušaj ponovno
+          </button>
+        </div>
+      ) : (
+        hasMore && <div ref={bottom} className="py-4 text-center text-sm text-muted">Učitavam…</div>
+      )}
 
       {/* Full-size photo; loaded only when tapped, to save bandwidth. */}
       <dialog
         ref={dialog}
+        aria-label="Slika menze"
         onClose={() => setOpen(null)}
         onClick={() => setOpen(null)}
-        className="m-auto max-h-[90vh] max-w-[95vw] rounded-2xl bg-surface p-0 backdrop:bg-foreground/80"
+        className="m-auto max-h-[90vh] max-w-[95vw] rounded-2xl bg-surface p-0 backdrop:bg-black/80"
       >
         {open && (
           <>

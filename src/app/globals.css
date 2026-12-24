@@ -6,10 +6,13 @@
    Use them in components as Tailwind classes, e.g.
      bg-primary  text-primary  bg-surface  text-muted  border-border
      bg-quiet / bg-busy / bg-packed  (canteen status colours)
+     text-link / text-danger  (blue and red TEXT; readable in dark mode too)
    To change the look later, only edit the values below.
    ===================================================================== */
 
 :root {
+  color-scheme: light dark;  /* form fields and scrollbars follow dark mode too */
+
   /* brand */
   --primary: #184898;        /* logo blue: buttons, links, header accents */
   --primary-hover: #123a7d;  /* a bit darker, for hover/pressed */
@@ -22,6 +25,8 @@
   --foreground: #14213d;     /* main text */
   --muted: #5b6478;          /* secondary text, timestamps */
   --border: #dde3ec;
+  --link: #184898;           /* blue text */
+  --danger: #c42b2b;         /* red text: errors, delete */
 
   /* canteen status (quiet / busy / packed). Dark enough that white text
      on top stays readable, so the same values work in dark mode. */
@@ -34,7 +39,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --primary: #3f72d6;      /* lighter blue so it stands out on dark */
-    --primary-hover: #5585e0;
+    --primary-hover: #3565c8;
     --primary-soft: #1a2a4d;
     --on-primary: #ffffff;
 
@@ -43,6 +48,8 @@
     --foreground: #e8edf5;
     --muted: #9aa6ba;
     --border: #2a3550;
+    --link: #8fb0f5;
+    --danger: #ff8f8f;
   }
 }
 
@@ -57,6 +64,8 @@
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-border: var(--border);
+  --color-link: var(--link);
+  --color-danger: var(--danger);
   --color-quiet: var(--quiet);
   --color-busy: var(--busy);
   --color-packed: var(--packed);
@@ -69,4 +78,12 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Clear outline for people who use a keyboard. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 2px;
+  }
 }

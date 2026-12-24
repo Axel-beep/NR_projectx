@@ -57,6 +57,7 @@ export default function AnonSession() {
     <div className="flex flex-col items-center gap-1 px-4 pt-2">
       <Script
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+        onError={() => setError(true)}
         onReady={() => {
           if (!box.current) return;
           window.turnstile.render(box.current, {
@@ -69,7 +70,7 @@ export default function AnonSession() {
       {/* Managed mode: usually stays empty, shows a checkbox only if needed. */}
       <div ref={box} />
       {error && (
-        <p className="text-sm text-muted">
+        <p className="text-sm text-danger" role="alert">
           Provjera nije uspjela. Osvježi stranicu i pokušaj ponovno.
         </p>
       )}

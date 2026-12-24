@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Link from "next/link";
 import Header from "@/components/Header";
 import AnonSession from "@/components/AnonSession";
+import ServiceWorker from "@/components/ServiceWorker";
 import "./globals.css";
 
 // "latin-ext" is needed for Croatian letters (č, ć, š, ž, đ).
@@ -39,6 +41,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Header />
         <AnonSession />
         {children}
+        <footer className="border-t border-border text-center text-sm text-muted">
+          <Link href="/privatnost" className="inline-block px-4 py-3 underline">Privatnost</Link>
+        </footer>
+        <ServiceWorker />
       </body>
     </html>
   );

@@ -38,7 +38,7 @@ export default function SponsorCard({ sponsor, wide = false }: { sponsor: Sponso
   return (
     <div ref={box} className="overflow-hidden rounded-2xl border border-border bg-surface">
       {s.link_url ? (
-        <a href={s.link_url} target="_blank" rel="sponsored noopener noreferrer" onClick={() => track(s.id, "click")}>
+        <a href={s.link_url} target="_blank" rel="sponsored noopener noreferrer" onClick={() => track(s.id, "click")} className="block focus-visible:-outline-offset-2">
           {image}
         </a>
       ) : (

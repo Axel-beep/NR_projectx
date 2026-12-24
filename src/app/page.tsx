@@ -21,19 +21,20 @@ export default async function Home() {
     getSponsors(supabase),
   ]);
 
-  if (canteensRes.error) {
-    return <p className="p-4 text-muted">Ne mogu učitati menze. Pokušaj ponovno.</p>;
-  }
+  // Shows error.tsx, instead of an empty page or a false "Još nema slika".
+  const error = canteensRes.error ?? reportsRes.error;
+  if (error) throw new Error(error.message);
 
   const top = sponsors.find((s) => s.placement === "top");
   const footer = sponsors.find((s) => s.placement === "footer");
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
+      <h1 className="sr-only">Sve menze</h1>
       {top && <div className="mb-6"><SponsorCard sponsor={top} wide /></div>}
 
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {canteensRes.data.map((canteen, i) => {
+        {canteensRes.data?.map((canteen, i) => {
           // Reports are newest first, so the first match is the latest.
           const latest = reportsRes.data?.find((r) => r.canteen_id === canteen.id);
           const incoming = (arrivalsRes.data ?? [])
@@ -66,7 +67,7 @@ export default async function Home() {
                     {latest ? <TimeAgo date={latest.created_at} /> : "Još nema slika"}
                   </p>
                   {incoming > 0 && (
-                    <p className="mt-1 text-xs font-medium text-primary">
+                    <p className="mt-1 text-xs font-medium text-link">
                       🚶 {incoming} {incoming === 1 ? "osoba dolazi" : "ljudi dolazi"}
                     </p>
                   )}

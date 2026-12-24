@@ -15,7 +15,10 @@ export default function LiveRefresh({ canteenId }: { canteenId?: string }) {
   useEffect(() => {
     const supabase = createClient();
     const filter = canteenId ? `canteen_id=eq.${canteenId}` : undefined;
-    const refresh = () => router.refresh();
+    // Offline, a refresh would replace the page (and a photo not yet sent) with the offline page.
+    const refresh = () => {
+      if (navigator.onLine) router.refresh();
+    };
 
     const channel = supabase
       .channel(`live-${canteenId ?? "all"}`)

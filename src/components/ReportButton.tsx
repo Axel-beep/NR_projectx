@@ -3,10 +3,14 @@
 // "Report now" (Feature 3): opens the rear camera, shrinks the photo in the
 // browser, shows a preview with status buttons and uploads it to Supabase Storage.
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { sendJson } from "@/lib/sendJson";
 
 type Status = "quiet" | "busy" | "packed";
+
+const NOTICE_KEY = "photoNoticeSeen";
 
 export const STATUSES: { value: Status; label: string; className: string }[] = [
   { value: "quiet", label: "Mirno", className: "bg-quiet" },
@@ -40,13 +44,26 @@ export default function ReportButton({ canteenId }: { canteenId: string }) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState(false);
+  const [notice, setNotice] = useState(false); // privacy notice before the first photo
+  const [processing, setProcessing] = useState(false); // shrinking the photo
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null); // result shown to the user
+
+  // First photo ever on this phone: the first tap shows the notice, the second opens the camera.
+  function onCameraClick(e: React.MouseEvent) {
+    if (notice) localStorage.setItem(NOTICE_KEY, "1");
+    else if (!localStorage.getItem(NOTICE_KEY)) {
+      e.preventDefault();
+      setNotice(true);
+    }
+  }
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = ""; // so taking another photo fires onChange again
     if (!file) return;
+    setNotice(false);
+    setProcessing(true);
     setError(false);
     setMessage(null);
     try {
@@ -68,6 +85,8 @@ export default function ReportButton({ canteenId }: { canteenId: string }) {
     } catch (err) {
       console.error(err);
       setError(true);
+    } finally {
+      setProcessing(false);
     }
   }
 
@@ -79,24 +98,12 @@ export default function ReportButton({ canteenId }: { canteenId: string }) {
     setStatus(null);
   }
 
-  // Sends JSON to one of our API routes; throws the server's message on error.
-  async function postJson(url: string, body: object) {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error ?? "Greška. Pokušaj ponovno.");
-    return data;
-  }
-
   async function post() {
     setBusy(true);
     setMessage(null);
     try {
       // 1. Ask our server for permission (rate limit) and upload links.
-      const links = await postJson("/api/uploads", { canteenId, type: photo!.type });
+      const links = await sendJson("/api/uploads", "POST", { canteenId, type: photo!.type });
 
       // 2. Upload both files straight to Supabase Storage.
       const bucket = createClient().storage.from("photos");
@@ -106,7 +113,7 @@ export default function ReportButton({ canteenId }: { canteenId: string }) {
       }
 
       // 3. Tell our server the upload is done, so it saves the report.
-      await postJson("/api/reports", { canteenId, photoPath: links.photo.path, thumbPath: links.thumb.path, status });
+      await sendJson("/api/reports", "POST", { canteenId, photoPath: links.photo.path, thumbPath: links.thumb.path, status });
 
       cancel();
       setMessage("Hvala! Slika je objavljena.");
@@ -122,12 +129,23 @@ export default function ReportButton({ canteenId }: { canteenId: string }) {
   if (!previewUrl) {
     return (
       <div className="mt-6">
+        {notice && (
+          <div role="alert" className="mb-3 rounded-2xl border border-border bg-surface p-4 text-sm">
+            <p className="font-semibold">Prije prve slike</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              <li>Slikaj red, stolove ili hranu. Ljudi neka ne budu u prvom planu.</li>
+              <li>Slika je anonimna, a podaci o lokaciji se uklanjaju.</li>
+              <li>Slika nakon 24 sata nestaje sa stranice.</li>
+            </ul>
+            <Link href="/privatnost" className="inline-block py-3 text-link underline">Više o privatnosti</Link>
+          </div>
+        )}
         {/* The label opens the hidden file input; capture="environment" = rear camera. */}
-        <label className="block w-full cursor-pointer rounded-2xl bg-primary px-4 py-4 text-center text-lg font-semibold text-on-primary hover:bg-primary-hover">
-          📷 Javi stanje
-          <input type="file" accept="image/*" capture="environment" onChange={onFile} className="sr-only" />
+        <label className="block w-full cursor-pointer rounded-2xl bg-primary px-4 py-4 text-center text-lg font-semibold text-on-primary outline-offset-2 outline-link hover:bg-primary-hover has-focus-visible:outline-2">
+          {processing ? "Obrađujem sliku…" : notice ? "Razumijem, slikaj" : "📷 Javi stanje"}
+          <input type="file" accept="image/*" capture="environment" disabled={processing} onClick={onCameraClick} onChange={onFile} className="sr-only" />
         </label>
-        {error && <p className="mt-2 text-sm text-packed">Slika se ne može obraditi. Pokušaj ponovno.</p>}
+        {error && <p className="mt-2 text-sm text-danger" role="alert">Slika se ne može obraditi. Pokušaj ponovno.</p>}
         {message && <p className="mt-2 text-sm" role="status">{message}</p>}
       </div>
     );
@@ -147,15 +165,15 @@ export default function ReportButton({ canteenId }: { canteenId: string }) {
             aria-pressed={status === s.value}
             onClick={() => setStatus(status === s.value ? null : s.value)}
             className={`rounded-xl px-2 py-3 font-semibold text-on-primary ${s.className} ${
-              status === s.value ? "ring-4 ring-primary ring-offset-2" : "opacity-70"
+              status === s.value ? "ring-4 ring-link ring-offset-2 ring-offset-surface" : ""
             }`}
           >
-            {s.label}
+            {status === s.value && "✓ "}{s.label}
           </button>
         ))}
       </div>
 
-      {message && <p className="mt-3 text-sm text-packed" role="alert">{message}</p>}
+      {message && <p className="mt-3 text-sm text-danger" role="alert">{message}</p>}
 
       <div className="mt-4 flex gap-2">
         <button type="button" onClick={cancel} disabled={busy} className="flex-1 rounded-xl border border-border px-4 py-3 font-medium">

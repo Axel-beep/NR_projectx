@@ -69,7 +69,7 @@ export default async function Sponsors() {
   return (
     <section className="mt-10">
       <h2 className="text-2xl font-bold">Sponzori</h2>
-      {error && <p className="mt-3 text-sm text-packed" role="alert">Ne mogu učitati sponzore. Pokušaj ponovno.</p>}
+      {error && <p className="mt-3 text-sm text-danger" role="alert">Ne mogu učitati sponzore. Pokušaj ponovno.</p>}
 
       <details className="mt-4 rounded-2xl border border-border bg-surface p-4">
         <summary className="cursor-pointer font-semibold">Novi sponzor</summary>
@@ -90,12 +90,12 @@ export default async function Sponsors() {
               </div>
             </div>
             <details className="mt-3">
-              <summary className="cursor-pointer py-2 text-sm font-medium">Uredi</summary>
+              <summary className="cursor-pointer py-3 text-sm font-medium">Uredi</summary>
               <SponsorForm sponsor={s} />
             </details>
             {/* Two taps, so nobody deletes a sponsor by accident. */}
             <details>
-              <summary className="cursor-pointer py-2 text-sm font-medium text-packed">Obriši</summary>
+              <summary className="cursor-pointer py-3 text-sm font-medium text-danger">Obriši</summary>
               <form method="post" action="/api/admin/sponsors">
                 <input type="hidden" name="id" value={s.id} />
                 <p className="text-sm text-muted">Brišu se i brojevi prikaza i klikova.</p>

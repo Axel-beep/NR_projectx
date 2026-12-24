@@ -4,6 +4,7 @@
 // The browser remembers your arrival (localStorage) so it can show "Otkaži".
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { sendJson } from "@/lib/sendJson";
 
 const MINUTES = [
   { value: 0, label: "Sada" },
@@ -50,13 +51,7 @@ export default function ArrivalButton({ canteenId }: { canteenId: string }) {
     setBusy(true);
     setMessage(null);
     try {
-      const res = await fetch("/api/arrivals", {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: method === "POST" ? JSON.stringify({ canteenId, minutes, groupSize: group }) : undefined,
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? "Greška. Pokušaj ponovno.");
+      const data = await sendJson("/api/arrivals", method, method === "POST" ? { canteenId, minutes, groupSize: group } : undefined);
 
       if (method === "POST") {
         const saved = { canteenId, eta: data.eta };
@@ -81,10 +76,10 @@ export default function ArrivalButton({ canteenId }: { canteenId: string }) {
     return (
       <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-border bg-surface p-3">
         <p className="text-sm">🚶 Javio si dolazak oko <strong>{time}</strong></p>
-        <button type="button" onClick={() => send("DELETE")} disabled={busy} className="rounded-xl border border-border px-3 py-2 text-sm font-medium">
+        <button type="button" onClick={() => send("DELETE")} disabled={busy} className="rounded-xl border border-border px-3 py-3 text-sm font-medium disabled:opacity-60">
           Otkaži
         </button>
-        {message && <p className="text-sm text-packed" role="alert">{message}</p>}
+        {message && <p className="text-sm text-danger" role="alert">{message}</p>}
       </div>
     );
   }
@@ -95,7 +90,7 @@ export default function ArrivalButton({ canteenId }: { canteenId: string }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="block w-full rounded-2xl border-2 border-primary px-4 py-3 text-center font-semibold text-primary"
+          className="block w-full rounded-2xl border-2 border-primary px-4 py-3 text-center font-semibold text-link"
         >
           🚶 Dolazim
         </button>
@@ -124,7 +119,7 @@ export default function ArrivalButton({ canteenId }: { canteenId: string }) {
         ))}
       </div>
 
-      {message && <p className="mt-3 text-sm text-packed" role="alert">{message}</p>}
+      {message && <p className="mt-3 text-sm text-danger" role="alert">{message}</p>}
 
       <div className="mt-4 flex gap-2">
         <button type="button" onClick={() => setOpen(false)} disabled={busy} className="flex-1 rounded-xl border border-border px-4 py-3 font-medium">

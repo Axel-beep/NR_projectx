@@ -3,6 +3,7 @@
 // "Prijavi sliku" (Feature 7): pick a reason and send it to /api/flags.
 import { useState } from "react";
 import { FLAG_REASONS } from "@/lib/flags";
+import { sendJson } from "@/lib/sendJson";
 
 export default function FlagButton({ reportId }: { reportId: string }) {
   const [open, setOpen] = useState(false);
@@ -13,13 +14,7 @@ export default function FlagButton({ reportId }: { reportId: string }) {
     setBusy(true);
     setMessage(null);
     try {
-      const res = await fetch("/api/flags", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reportId, reason }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? "Greška. Pokušaj ponovno.");
+      await sendJson("/api/flags", "POST", { reportId, reason });
       setMessage("Hvala! Prijava je poslana.");
       setOpen(false);
     } catch (err) {

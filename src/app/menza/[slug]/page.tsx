@@ -1,5 +1,7 @@
 // Canteen page: /menza/<slug>. Shows canteen info, the "Javi stanje"
 // button, "Dolazim" with the arrivals count and the live photo feed (Features 1, 3, 4, 5).
+import { cache } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -19,21 +21,35 @@ async function arrivingSoon(supabase: Awaited<ReturnType<typeof createClient>>, 
   return (data ?? []).reduce((sum, a) => sum + a.group_size, 0);
 }
 
-export default async function CanteenPage({ params }: { params: Promise<{ slug: string }> }) {
-  // In Next.js 16, params is a Promise.
-  const { slug } = await params;
+// cache(): the page and its title share one database query.
+const getCanteen = cache(async (slug: string) => {
   const supabase = await createClient();
-
-  const { data: canteen } = await supabase
+  const { data, error } = await supabase
     .from("canteens")
     .select("id, name, address, opening_hours, is_open")
     .eq("slug", slug)
     .maybeSingle();
+  if (error) throw new Error(error.message); // shows error.tsx, not "doesn't exist"
+  return data;
+});
+
+type Props = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const canteen = await getCanteen((await params).slug);
+  return canteen ? { title: `${canteen.name} – Menze uživo` } : {};
+}
+
+export default async function CanteenPage({ params }: Props) {
+  // In Next.js 16, params is a Promise.
+  const { slug } = await params;
+  const supabase = await createClient();
+  const canteen = await getCanteen(slug);
 
   if (!canteen) notFound();
 
   // 20 newest photos; RLS already hides flagged ones and those older than 24 h.
-  const [{ data: reports }, arriving, sponsors] = await Promise.all([
+  const [{ data: reports, error }, arriving, sponsors] = await Promise.all([
     supabase.from("reports").select(REPORT_COLUMNS).eq("canteen_id", canteen.id)
       .order("created_at", { ascending: false }).limit(20),
     arrivingSoon(supabase, canteen.id),
@@ -43,11 +59,11 @@ export default async function CanteenPage({ params }: { params: Promise<{ slug: 
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
-      <Link href="/" className="text-sm text-muted">← Sve menze</Link>
+      <Link href="/" className="inline-block py-3 text-sm text-muted">← Sve menze</Link>
 
-      <h1 className="mt-2 text-2xl font-bold">{canteen.name}</h1>
+      <h1 className="text-2xl font-bold">{canteen.name}</h1>
       {canteen.address && <p className="text-sm text-muted">{canteen.address}</p>}
-      {!canteen.is_open && <p className="mt-2 text-sm font-medium text-packed">Trenutno zatvoreno</p>}
+      {!canteen.is_open && <p className="mt-2 text-sm font-medium text-danger">Trenutno zatvoreno</p>}
       {canteen.opening_hours && (
         <p className="mt-3 whitespace-pre-line text-sm text-muted">{canteen.opening_hours}</p>
       )}
@@ -55,13 +71,17 @@ export default async function CanteenPage({ params }: { params: Promise<{ slug: 
       <ReportButton canteenId={canteen.id} />
       <ArrivalButton canteenId={canteen.id} />
       {arriving > 0 && (
-        <p className="mt-2 text-sm font-medium text-primary">
+        <p className="mt-2 text-sm font-medium text-link">
           🚶 Oko {arriving} {arriving === 1 ? "osoba stiže" : "ljudi stiže"} u idućih 15 min
         </p>
       )}
       <LiveRefresh canteenId={canteen.id} />
 
-      <PhotoFeed canteenId={canteen.id} initial={(reports ?? []) as Report[]} sponsors={sponsors.filter((s) => s.placement === "feed")} />
+      {error ? (
+        <p className="mt-6 text-sm text-danger" role="alert">Ne mogu učitati slike. Osvježi stranicu.</p>
+      ) : (
+        <PhotoFeed canteenId={canteen.id} initial={reports as Report[]} sponsors={sponsors.filter((s) => s.placement === "feed")} />
+      )}
       {footer && <div className="mt-6"><SponsorCard sponsor={footer} wide /></div>}
     </main>
   );
